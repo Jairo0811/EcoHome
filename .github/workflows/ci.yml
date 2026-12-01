@@ -138,3 +138,35 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: docker compose config --quiet
+
+  compose-smoke:
+    name: Integration · Docker Compose + MQTT
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      COMPOSE_PROJECT_NAME: ecohome-ci-smoke
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build and start the full stack
+        run: docker compose up --build -d --wait --wait-timeout 180
+      - name: Smoke test through Nginx and a real MQTT broker
+        run: docker compose exec -T backend python - < scripts/compose_smoke.py
+      - name: Restart broker and verify listener reconnects
+        run: |
+          docker compose restart mqtt
+          for attempt in $(seq 1 30); do
+            if docker compose exec -T mqtt mosquitto_pub -h localhost -t ecohome/smoke/ready -m ready; then
+              break
+            fi
+            if [ "$attempt" = 30 ]; then exit 1; fi
+            sleep 2
+          done
+          docker compose exec -T backend python - < scripts/compose_smoke.py
+      - name: Collect container status and logs
+        if: failure()
+        run: |
+          docker compose ps -a
+          docker compose logs --tail=150 --no-color
+      - name: Stop isolated CI stack
+        if: always()
+        run: docker compose down
