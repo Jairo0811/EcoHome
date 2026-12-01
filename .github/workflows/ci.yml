@@ -1,9 +1,10 @@
 name: CI
 on:
   push:
-    branches: [main, 'feature/**']
+    branches: [main, 'feature/**', 'feat/**']
   pull_request:
-    branches: [main]
+    # Incluye PRs apilados cuya rama base no es main.
+    branches: [main, 'feat/**']
 permissions:
   contents: read
 jobs:
