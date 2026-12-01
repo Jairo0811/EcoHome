@@ -38,3 +38,25 @@ describe('LoginScreen', () => {
     expect(password.required).toBe(true);
   });
 });
+
+describe('LoginScreen · registro', () => {
+  it('valida que las contraseñas coincidan y registra al usuario', async () => {
+    const user = userEvent.setup();
+    const onRegister = vi.fn().mockResolvedValue(undefined);
+    render(<LoginScreen error={null} onLogin={vi.fn()} onRegister={onRegister} />);
+
+    await user.click(screen.getByRole('button', { name: 'Crear una cuenta' }));
+    await user.type(screen.getByLabelText('Usuario'), 'nuevo');
+    await user.type(screen.getByLabelText('Correo electrónico'), 'nuevo@example.com');
+    await user.type(screen.getByLabelText(/^Contraseña/), 'EcoHome2026!');
+    await user.type(screen.getByLabelText('Confirmar contraseña'), 'otra');
+    await user.click(screen.getByRole('button', { name: 'Crear cuenta' }));
+    expect(screen.getByRole('alert').textContent).toBe('Las contraseñas no coinciden.');
+    expect(onRegister).not.toHaveBeenCalled();
+
+    await user.clear(screen.getByLabelText('Confirmar contraseña'));
+    await user.type(screen.getByLabelText('Confirmar contraseña'), 'EcoHome2026!');
+    await user.click(screen.getByRole('button', { name: 'Crear cuenta' }));
+    await waitFor(() => expect(onRegister).toHaveBeenCalledWith({ username: 'nuevo', email: 'nuevo@example.com', password: 'EcoHome2026!' }));
+  });
+});

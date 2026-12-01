@@ -6,6 +6,7 @@ import './index.css';
 import './auth.css';
 import './v1.css';
 import './polish.css';
+import './v12.css';
 
 const root = document.getElementById('root');
 

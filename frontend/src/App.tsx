@@ -10,9 +10,18 @@ import {
   faLeaf,
   faMicrochip,
   faRightFromBracket,
+  faRotateRight,
 } from '@fortawesome/free-solid-svg-icons';
 
+import { useEffect, useRef } from 'react';
+
 import { AdvancedAnalytics } from './components/AdvancedAnalytics';
+import { ManageHome } from './components/admin/ManageHome';
+import { HomeSelector } from './components/HomeSelector';
+import { Onboarding } from './components/Onboarding';
+import { LoadingState } from './components/ui/LoadingState';
+import { HomeProvider, roleLabels, useHomes } from './context/HomeContext';
+import { useHashView } from './hooks/useHashView';
 import { DeviceStatus } from './components/DeviceStatus';
 import { LoginScreen } from './components/LoginScreen';
 import { OperationsOverview } from './components/OperationsOverview';
@@ -28,20 +37,33 @@ import type { AuthUser } from './types/auth';
 
 const emptyDashboard = {
   homes: 0,
-  devices: { total: 0, online: 0, warning: 0 },
+  devices: { total: 0, online: 0, warning: 0, offline: 0 },
   consumption24h: { energyKwh: 0, waterLiters: 0, gasM3: 0 },
   recentDevices: [],
 };
 
 function DashboardApp({ user, onLogout }: { user: AuthUser; onLogout: () => void }) {
-  const { data, error } = useDashboard();
+  const { homes, activeHome, activeHomeId, permissions, reload: reloadHomes } = useHomes();
+  const [view, setView] = useHashView();
+  const { data, loading, error, reload } = useDashboard(activeHomeId);
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const dashboard = data ?? emptyDashboard;
+  const roleLabel = activeHome?.my_role ? roleLabels[activeHome.my_role] : 'Sin rol';
+
+  // Mueve el foco al encabezado al cambiar de vista (lectores de pantalla y teclado).
+  const firstRender = useRef(true);
+  useEffect(() => {
+    if (firstRender.current) { firstRender.current = false; return; }
+    headingRef.current?.focus();
+  }, [view]);
   const connectedPercent = dashboard.devices.total
     ? Math.round((dashboard.devices.online / dashboard.devices.total) * 100)
     : 0;
   const displayName = user.first_name || user.username;
   const allOnline = dashboard.devices.total > 0 && dashboard.devices.online === dashboard.devices.total;
-  const statusTitle = dashboard.devices.total === 0
+  const statusTitle = loading && !data
+    ? 'Cargando estado…'
+    : dashboard.devices.total === 0
     ? 'Sin dispositivos'
     : allOnline
       ? 'Todo en orden'
@@ -58,16 +80,20 @@ function DashboardApp({ user, onLogout }: { user: AuthUser; onLogout: () => void
 
   return (
     <div className="app-shell">
-      <Sidebar />
-      <main className="main-content">
+      <a className="skip-link" href="#contenido">Saltar al contenido</a>
+      <Sidebar view={view} onViewChange={setView} />
+      <main className="main-content" id="contenido" tabIndex={-1}>
         <header className="topbar" id="inicio">
           <div className="topbar-copy">
-            <p className="eyebrow">Dashboard</p>
-            <h1>Hola, {displayName}</h1>
-            <p className="subtitle">Resumen general de tu hogar inteligente.</p>
+            <p className="eyebrow">{view === 'manage' ? 'Gestión' : 'Dashboard'}</p>
+            <h1 ref={headingRef} tabIndex={-1}>{view === 'manage' ? 'Configuración del hogar' : `Hola, ${displayName}`}</h1>
+            <p className="subtitle">
+              {view === 'manage' ? 'Hogares, habitaciones, dispositivos, límites y miembros.' : `Resumen de ${activeHome?.name ?? 'tu hogar inteligente'}.`}
+            </p>
           </div>
 
           <div className="topbar-actions">
+            <HomeSelector />
             <div className="date-chip" aria-label={`Fecha: ${today}`}>
               <FontAwesomeIcon icon={faCalendarDays} />
               <span>{today}</span>
@@ -76,7 +102,7 @@ function DashboardApp({ user, onLogout }: { user: AuthUser; onLogout: () => void
               <div className="avatar" aria-hidden="true">{displayName.slice(0, 1).toUpperCase()}</div>
               <div>
                 <strong>{displayName}</strong>
-                <span>Administrador</span>
+                <span>{roleLabel}</span>
               </div>
             </div>
             <button className="logout-button" onClick={onLogout} title="Cerrar sesión" aria-label="Cerrar sesión">
@@ -86,7 +112,13 @@ function DashboardApp({ user, onLogout }: { user: AuthUser; onLogout: () => void
           </div>
         </header>
 
-        {error && <div className="connection-warning">{error}</div>}
+        {view === 'manage' ? <ManageHome /> : (<>
+        {error && (
+          <div className="connection-warning" role="alert">
+            <span>{error}</span>
+            <button type="button" className="link-button" onClick={() => void reload()}><FontAwesomeIcon icon={faRotateRight} /> Reintentar</button>
+          </div>
+        )}
 
         <section className="hero-panel">
           <div className="hero-copy">
@@ -106,8 +138,8 @@ function DashboardApp({ user, onLogout }: { user: AuthUser; onLogout: () => void
         </section>
 
         <section className="stats-grid stats-grid-five" aria-label="Indicadores principales">
-          <StatCard label="Hogares" value={String(dashboard.homes)} detail="registrados" icon={faHouse} accent="green" />
-          <StatCard label="Dispositivos" value={`${dashboard.devices.online}/${dashboard.devices.total}`} detail={`${connectedPercent}% conectados`} icon={faMicrochip} accent="blue" />
+          <StatCard label="Hogares" value={String(homes.length)} detail={activeHome ? `activo: ${activeHome.name}` : 'registrados'} icon={faHouse} accent="green" />
+          <StatCard label="Dispositivos" value={`${dashboard.devices.online}/${dashboard.devices.total}`} detail={`${connectedPercent}% conectados${dashboard.devices.offline ? ` · ${dashboard.devices.offline} sin conexión` : ''}`} icon={faMicrochip} accent="blue" />
           <StatCard label="Energía · 24 h" value={`${dashboard.consumption24h.energyKwh.toFixed(1)} kWh`} detail="consumo" icon={faBolt} accent="orange" />
           <StatCard label="Agua · 24 h" value={`${dashboard.consumption24h.waterLiters.toFixed(0)} L`} detail="consumo" icon={faDroplet} accent="cyan" />
           <StatCard label="Gas · 24 h" value={`${dashboard.consumption24h.gasM3.toFixed(2)} m³`} detail="consumo" icon={faFireFlameSimple} accent="orange" />
@@ -119,11 +151,12 @@ function DashboardApp({ user, onLogout }: { user: AuthUser; onLogout: () => void
               <div><p className="eyebrow">IoT</p><h3>Dispositivos recientes</h3></div>
               <span className="device-count">{dashboard.recentDevices.length}</span>
             </div>
-            {dashboard.recentDevices.length === 0 ? (
+            {loading && !data ? <LoadingState label="Cargando dispositivos…" /> : dashboard.recentDevices.length === 0 ? (
               <div className="empty-state">
                 <div className="empty-icon"><FontAwesomeIcon icon={faMicrochip} /></div>
                 <strong>Sin actividad reciente</strong>
-                <p>Los dispositivos conectados aparecerán aquí.</p>
+                <p>{permissions.manage ? 'Registra dispositivos en Gestión o usa el simulador.' : 'Los dispositivos conectados aparecerán aquí.'}</p>
+                {permissions.manage && <button type="button" className="secondary-button" onClick={() => setView('manage')}>Ir a Gestión</button>}
               </div>
             ) : dashboard.recentDevices.map((device) => (
               <div className="device-row" key={device.id}>
@@ -136,23 +169,66 @@ function DashboardApp({ user, onLogout }: { user: AuthUser; onLogout: () => void
               </div>
             ))}
           </article>
-          <ResourceOverview />
+          <ResourceOverview homeId={activeHomeId} />
         </section>
 
-        <section className="content-grid"><SecurityOverview /><AdvancedAnalytics /></section>
-        <section className="content-grid"><RecommendationsOverview /></section>
-        <section className="content-grid"><OperationsOverview /></section>
-        <section className="content-grid dashboard-secondary"><SimulatorPanel hasHome={dashboard.homes > 0} /></section>
+        <section className="content-grid">
+          <SecurityOverview homeId={activeHomeId} canManage={permissions.manage} />
+          <AdvancedAnalytics homeId={activeHomeId} />
+        </section>
+        <section className="content-grid">
+          <RecommendationsOverview homeId={activeHomeId} canManage={permissions.manage} canOperate={permissions.operate} />
+        </section>
+        <section className="content-grid">
+          <OperationsOverview homeId={activeHomeId} canManage={permissions.manage} canOperate={permissions.operate} />
+        </section>
+        <section className="content-grid dashboard-secondary">
+          <SimulatorPanel hasHome={activeHomeId !== null} homeId={activeHomeId} canManage={permissions.manage}
+            onSimulated={() => { void reload(); void reloadHomes(); }} />
+        </section>
+        </>)}
       </main>
     </div>
   );
 }
 
+function AuthenticatedApp({ user, onLogout }: { user: AuthUser; onLogout: () => void }) {
+  const { homes, loading, error, reload, selectHome } = useHomes();
+  const displayName = user.first_name || user.username;
+
+  if (loading) return <div className="auth-loading" role="status">Cargando tus hogares…</div>;
+  if (error && homes.length === 0) {
+    return (
+      <main className="auth-shell">
+        <section className="auth-card" role="alert">
+          <h1>No se pudo cargar EcoHome</h1>
+          <p className="subtitle">{error}</p>
+          <div className="form-actions">
+            <button type="button" className="secondary-button" onClick={onLogout}>Cerrar sesión</button>
+            <button type="button" className="primary-button" onClick={() => void reload()}>Reintentar</button>
+          </div>
+        </section>
+      </main>
+    );
+  }
+  if (homes.length === 0) {
+    return (
+      <Onboarding displayName={displayName} onLogout={onLogout}
+        onFinished={async (home) => { await reload(); selectHome(home.id); }} />
+    );
+  }
+  return <DashboardApp user={user} onLogout={onLogout} />;
+}
+
 export default function App() {
   const auth = useAuth();
 
-  if (auth.loading) return <div className="auth-loading">Cargando EcoHome…</div>;
-  if (!auth.user) return <LoginScreen error={auth.error} onLogin={auth.login} />;
+  if (auth.loading) return <div className="auth-loading" role="status">Cargando EcoHome…</div>;
+  if (!auth.user) return <LoginScreen error={auth.error} onLogin={auth.login} onRegister={auth.register} />;
 
-  return <DashboardApp user={auth.user} onLogout={auth.logout} />;
+  return (
+    <HomeProvider key={auth.user.id}>
+      <AuthenticatedApp user={auth.user} onLogout={() => void auth.logout()} />
+    </HomeProvider>
+  );
 }

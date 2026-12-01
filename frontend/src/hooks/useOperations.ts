@@ -1,27 +1,27 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback } from 'react';
 
 import { api } from '../api/http';
 import type { Alert, AutomationRule } from '../types/automation';
+import { usePolling } from './usePolling';
 
-export function useOperations() {
-  const [alerts, setAlerts] = useState<Alert[]>([]);
-  const [rules, setRules] = useState<AutomationRule[]>([]);
-  const [error, setError] = useState<string | null>(null);
+export function useOperations(homeId?: number | null) {
+  const loader = useCallback(async () => {
+    const [alerts, rules] = await Promise.all([api.getAlerts(homeId), api.getAutomationRules(homeId)]);
+    return { alerts: alerts.results, rules: rules.results };
+  }, [homeId]);
+  const state = usePolling<{ alerts: Alert[]; rules: AutomationRule[] }>(loader, 10000, 'No se pudieron cargar alertas y automatizaciones.');
 
-  const load = useCallback(async () => {
-    try {
-      const [alertData, ruleData] = await Promise.all([api.getAlerts(), api.getAutomationRules()]);
-      setAlerts(alertData.results);
-      setRules(ruleData.results);
-      setError(null);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'No se pudieron cargar alertas y automatizaciones.');
-    }
-  }, []);
+  async function resolve(id: number) { await api.resolveAlert(id); await state.reload(); }
+  async function execute(id: number) { await api.executeAutomation(id); await state.reload(); }
+  async function toggle(id: number, enabled: boolean) { await api.setAutomationEnabled(id, enabled); await state.reload(); }
 
-  useEffect(() => { void load(); const timer=window.setInterval(()=>void load(),10000); return()=>window.clearInterval(timer); }, [load]);
-
-  async function resolve(id:number){await api.resolveAlert(id);await load();}
-  async function execute(id:number){await api.executeAutomation(id);await load();}
-  return { alerts, rules, error, resolve, execute };
+  return {
+    alerts: state.data?.alerts ?? [],
+    rules: state.data?.rules ?? [],
+    loading: state.loading,
+    error: state.error,
+    resolve,
+    execute,
+    toggle,
+  };
 }
