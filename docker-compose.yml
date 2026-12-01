@@ -17,7 +17,9 @@ services:
     volumes:
       - ./infra/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
       - mosquitto_data:/mosquitto/data
-    ports: ["1883:1883"]
+    # Solo accesible desde este equipo: el broker de desarrollo es anónimo.
+    # Los servicios internos usan la red de Compose (mqtt:1883).
+    ports: ["127.0.0.1:1883:1883"]
 
   backend:
     build: ./backend
@@ -33,6 +35,7 @@ services:
       POSTGRES_PORT: 5432
       MQTT_HOST: mqtt
       MQTT_PORT: 1883
+      DEVICE_OFFLINE_AFTER_SECONDS: ${DEVICE_OFFLINE_AFTER_SECONDS:-300}
     command: sh -c "python manage.py migrate --noinput && gunicorn ecohome.wsgi:application --bind 0.0.0.0:8000 --workers 3 --timeout 60 --access-logfile -"
     depends_on:
       db: {condition: service_healthy}
@@ -57,7 +60,9 @@ services:
       POSTGRES_PORT: 5432
       MQTT_HOST: mqtt
       MQTT_PORT: 1883
+      DEVICE_OFFLINE_AFTER_SECONDS: ${DEVICE_OFFLINE_AFTER_SECONDS:-300}
     command: python manage.py run_mqtt_listener
+    restart: unless-stopped
     depends_on:
       backend: {condition: service_healthy}
       mqtt: {condition: service_started}

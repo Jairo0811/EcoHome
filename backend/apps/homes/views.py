@@ -1,32 +1,26 @@
-from django.db.models import Q
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 
-from .models import Home, HomeMembership, Room
+from .models import HomeMembership, Room
+from .permissions import HomeScopedViewSetMixin, accessible_homes, ensure_can_manage
 from .serializers import HomeSerializer, MembershipSerializer, RoomSerializer
 
-
-def accessible_homes(user):
-    queryset = Home.objects.all()
-    if user.is_staff:
-        return queryset
-    return queryset.filter(Q(owner=user) | Q(memberships__user=user)).distinct()
+__all__ = ["accessible_homes", "HomeViewSet", "RoomViewSet"]
 
 
 class HomeViewSet(viewsets.ModelViewSet):
     serializer_class = HomeSerializer
 
     def get_queryset(self):
-        return accessible_homes(self.request.user).prefetch_related("rooms", "memberships__user")
+        return accessible_homes(self.request.user).select_related("owner").prefetch_related("rooms", "memberships__user")
 
     def perform_create(self, serializer):
         serializer.save(owner=self.request.user)
 
     def perform_update(self, serializer):
-        if not serializer.instance.user_can_manage(self.request.user):
-            raise PermissionDenied("Solo propietarios o administradores pueden modificar el hogar.")
+        ensure_can_manage(self.request.user, serializer.instance, "Solo propietarios o administradores pueden modificar el hogar.")
         serializer.save()
 
     def perform_destroy(self, instance):
@@ -39,8 +33,7 @@ class HomeViewSet(viewsets.ModelViewSet):
         home = self.get_object()
         if request.method == "GET":
             return Response(MembershipSerializer(home.memberships.select_related("user"), many=True).data)
-        if not home.user_can_manage(request.user):
-            raise PermissionDenied("No tienes permisos para administrar miembros.")
+        ensure_can_manage(request.user, home, "No tienes permisos para administrar miembros.")
         serializer = MembershipSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         user = serializer.validated_data["user"]
@@ -49,33 +42,19 @@ class HomeViewSet(viewsets.ModelViewSet):
         membership, created = HomeMembership.objects.update_or_create(home=home, user=user, defaults={"role": serializer.validated_data["role"]})
         return Response(MembershipSerializer(membership).data, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
 
-    @action(detail=True, methods=["delete"], url_path=r"members/(?P<user_id>[^/.]+)")
+    @action(detail=True, methods=["delete"], url_path=r"members/(?P<user_id>\d+)")
     def remove_member(self, request, pk=None, user_id=None):
         home = self.get_object()
-        if not home.user_can_manage(request.user):
-            raise PermissionDenied("No tienes permisos para administrar miembros.")
+        ensure_can_manage(request.user, home, "No tienes permisos para administrar miembros.")
         deleted, _ = home.memberships.filter(user_id=user_id).delete()
         return Response(status=status.HTTP_204_NO_CONTENT if deleted else status.HTTP_404_NOT_FOUND)
 
 
-class RoomViewSet(viewsets.ModelViewSet):
+class RoomViewSet(HomeScopedViewSetMixin, viewsets.ModelViewSet):
     serializer_class = RoomSerializer
+    manage_message = "No tienes permisos para modificar habitaciones en este hogar."
 
     def get_queryset(self):
-        return Room.objects.select_related("home").filter(home__in=accessible_homes(self.request.user))
-
-    def _ensure_manage(self, home):
-        if not home.user_can_manage(self.request.user):
-            raise PermissionDenied("No tienes permisos para modificar habitaciones en este hogar.")
-
-    def perform_create(self, serializer):
-        self._ensure_manage(serializer.validated_data["home"])
-        serializer.save()
-
-    def perform_update(self, serializer):
-        self._ensure_manage(serializer.instance.home)
-        serializer.save()
-
-    def perform_destroy(self, instance):
-        self._ensure_manage(instance.home)
-        instance.delete()
+        queryset = Room.objects.select_related("home").filter(home__in=accessible_homes(self.request.user))
+        home_id = self.request.query_params.get("home")
+        return queryset.filter(home_id=home_id) if home_id and home_id.isdigit() else queryset

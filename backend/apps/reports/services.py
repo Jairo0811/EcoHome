@@ -4,14 +4,17 @@ from django.db.models.functions import TruncDate
 from django.utils import timezone
 from apps.automation.models import Alert, AutomationExecution
 from apps.devices.models import Device, Telemetry
-from apps.homes.views import accessible_homes
+from apps.homes.permissions import accessible_homes
 from apps.security.models import SecurityEvent
 
 RESOURCE_METRICS=(Telemetry.Metric.ENERGY_KWH,Telemetry.Metric.WATER_L,Telemetry.Metric.GAS_M3)
 
 
-def dashboard_report(user, days=30):
-    days=min(max(int(days),1),90);start=timezone.now()-timedelta(days=days);homes=accessible_homes(user)
+def scoped_homes(user, home_id=None):
+    homes=accessible_homes(user)
+    return homes.filter(id=home_id) if home_id else homes
+def dashboard_report(user, days=30, home_id=None):
+    days=min(max(int(days),1),90);start=timezone.now()-timedelta(days=days);homes=scoped_homes(user, home_id)
     devices=Device.objects.filter(home__in=homes);telemetry=Telemetry.objects.filter(device__home__in=homes,recorded_at__gte=start)
     trends={}
     for metric in RESOURCE_METRICS:

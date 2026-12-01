@@ -3,7 +3,7 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from apps.homes.models import Home
-from apps.homes.views import accessible_homes
+from apps.homes.permissions import accessible_homes
 from .models import SecurityEvent, SecurityState
 from .serializers import SecurityEventSerializer, SecurityStateSerializer
 from .services import process_security_event
@@ -14,7 +14,9 @@ class SecurityEventViewSet(viewsets.ModelViewSet):
     http_method_names = ["get", "post", "head", "options"]
 
     def get_queryset(self):
-        return SecurityEvent.objects.select_related("home", "device").filter(home__in=accessible_homes(self.request.user))
+        queryset = SecurityEvent.objects.select_related("home", "device").filter(home__in=accessible_homes(self.request.user))
+        home_id = self.request.query_params.get("home")
+        return queryset.filter(home_id=home_id) if home_id and home_id.isdigit() else queryset
 
     def perform_create(self, serializer):
         home = serializer.validated_data["home"]
