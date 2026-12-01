@@ -5,7 +5,7 @@ Todos los cambios relevantes de EcoHome se documentan en este archivo.
 ## [1.2.0] - 2026-12-01
 
 ### Seguridad
-- **Aislamiento entre hogares en actualizaciones.** Antes, un ADMIN podía mover habitaciones, dispositivos, límites o reglas a cualquier hogar con `PATCH {"home": <id>}`. Ahora las relaciones escribibles solo aceptan objetos de hogares accesibles (un id ajeno responde 400) y se comprueban permisos sobre el hogar original y el de destino. Room, ResourceLimit y AutomationRule tienen el hogar inmutable. Un Device puede trasladarse entre hogares administrados y pierde la habitación del hogar anterior.
+- **Aislamiento entre hogares en actualizaciones.** Antes, un ADMIN podía mover habitaciones, dispositivos, límites o reglas a cualquier hogar con `PATCH {"home": <id>}`. Ahora las relaciones escribibles solo aceptan objetos de hogares accesibles (un id ajeno responde 400) y se comprueban permisos sobre el hogar original y el de destino. Room, Device, ResourceLimit y AutomationRule tienen el hogar inmutable para preservar el aislamiento de datos históricos y relaciones.
 - Las reglas de automatización solo aceptan `deviceId` del mismo hogar y validan `threshold`, `operator`, `cooldownMinutes` y `severity`.
 - Matriz de roles efectiva:
   - OWNER y ADMIN administran.
