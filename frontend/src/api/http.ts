@@ -50,12 +50,11 @@ export const api = {
   /** Revoca el refresh token en el servidor (si es posible) y cierra la sesión local. */
   async logout() {
     const refresh = tokenStore.getRefresh();
+    endSession('logout');
     try {
       if (refresh) await request('/auth/logout/', { method: 'POST', body: JSON.stringify({ refresh }) }, false);
     } catch {
-      // La sesión local se cierra aunque el servidor no responda.
-    } finally {
-      endSession('logout');
+      // La sesión local ya está cerrada aunque el servidor no responda.
     }
   },
   getDashboardSummary: (home?: HomeScope) => request<DashboardSummary>(withQuery('/dashboard/summary/', { home })),
