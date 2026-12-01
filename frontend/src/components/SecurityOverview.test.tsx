@@ -20,6 +20,7 @@ function renderMode(mode: 'DISARMED' | 'HOME' | 'AWAY') {
   mockedUseSecurity.mockReturnValue({
     states: [{ id: 1, home: 7, mode, updated_at: '2026-09-13T12:00:00Z' }],
     events: [],
+    loading: false,
     error: null,
     setMode,
   });

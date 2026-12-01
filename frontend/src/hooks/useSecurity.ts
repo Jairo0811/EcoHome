@@ -1,2 +1,20 @@
-import {useCallback,useEffect,useState} from 'react';import {api} from '../api/http';import type {SecurityEvent,SecurityState} from '../types/security';
-export function useSecurity(){const [states,setStates]=useState<SecurityState[]>([]);const [events,setEvents]=useState<SecurityEvent[]>([]);const [error,setError]=useState<string|null>(null);const load=useCallback(async()=>{try{const [s,e]=await Promise.all([api.getSecurityStates(),api.getSecurityEvents()]);setStates(s);setEvents(e.results);setError(null)}catch(c){setError(c instanceof Error?c.message:'No se pudo cargar seguridad.')}},[]);useEffect(()=>{void load();const t=window.setInterval(()=>void load(),10000);return()=>window.clearInterval(t)},[load]);async function setMode(home:number,mode:'DISARMED'|'HOME'|'AWAY'){await api.setSecurityMode(home,mode);await load()}return{states,events,error,setMode}}
+import { useCallback } from 'react';
+
+import { api } from '../api/http';
+import type { SecurityEvent, SecurityMode, SecurityState } from '../types/security';
+import { usePolling } from './usePolling';
+
+export function useSecurity(homeId?: number | null) {
+  const loader = useCallback(async () => {
+    const [states, events] = await Promise.all([api.getSecurityStates(), api.getSecurityEvents(homeId)]);
+    return { states: homeId ? states.filter((state) => state.home === homeId) : states, events: events.results };
+  }, [homeId]);
+  const state = usePolling<{ states: SecurityState[]; events: SecurityEvent[] }>(loader, 10000, 'No se pudo cargar seguridad.');
+
+  async function setMode(home: number, mode: SecurityMode) {
+    await api.setSecurityMode(home, mode);
+    await state.reload();
+  }
+
+  return { states: state.data?.states ?? [], events: state.data?.events ?? [], loading: state.loading, error: state.error, setMode };
+}

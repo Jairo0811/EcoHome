@@ -2,7 +2,7 @@ from rest_framework import status
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from apps.homes.views import accessible_homes
-from .services import simulate
+from .services import ensure_demo_devices, simulate
 
 @api_view(['POST'])
 def run(request):
@@ -11,4 +11,5 @@ def run(request):
  if not home.user_can_manage(request.user): return Response({'detail':'No tienes permisos para simular este hogar.'},status=status.HTTP_403_FORBIDDEN)
  try: steps=int(request.data.get('steps',1));seed=request.data.get('seed');seed=int(seed) if seed is not None else None
  except (TypeError,ValueError): return Response({'detail':'steps y seed deben ser enteros.'},status=status.HTTP_400_BAD_REQUEST)
- ids=simulate(home,steps,seed);return Response({'home':home.id,'steps':max(1,min(steps,100)),'telemetryCreated':len(ids),'telemetryIds':ids},status=status.HTTP_201_CREATED)
+ demo=ensure_demo_devices(home) if request.data.get('createDemoDevices') is True else []
+ ids=simulate(home,steps,seed);return Response({'home':home.id,'steps':max(1,min(steps,100)),'telemetryCreated':len(ids),'telemetryIds':ids,'demoDevicesCreated':len(demo)},status=status.HTTP_201_CREATED)

@@ -15,7 +15,9 @@ export interface DashboardSummary {
     total: number;
     online: number;
     warning: number;
+    offline?: number;
   };
+  offlineAfterSeconds?: number;
   consumption24h: {
     energyKwh: number;
     waterLiters: number;

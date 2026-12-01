@@ -4,6 +4,7 @@ import {
   faBolt,
   faChartLine,
   faGear,
+  faSliders,
   faHouse,
   faMicrochip,
   faShieldHalved,
@@ -22,15 +23,32 @@ const navigation = [
   { icon: faChartLine, label: 'Reportes', target: 'reportes' },
 ] as const;
 
-export function Sidebar() {
+export type AppView = 'dashboard' | 'manage';
+
+type Props = {
+  view?: AppView;
+  onViewChange?: (view: AppView) => void;
+};
+
+export function Sidebar({ view = 'dashboard', onViewChange }: Props) {
   const [activeTarget, setActiveTarget] = useState('inicio');
 
-  function navigateTo(target: string) {
+  function scrollTo(target: string) {
     const destination = document.getElementById(target);
-    if (!destination) return;
-
-    setActiveTarget(target);
+    if (!destination) return false;
     destination.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return true;
+  }
+
+  function navigateTo(target: string) {
+    if (view !== 'dashboard' && onViewChange) {
+      onViewChange('dashboard');
+      setActiveTarget(target);
+      // Espera a que el dashboard se renderice antes de desplazarse.
+      window.setTimeout(() => scrollTo(target), 50);
+      return;
+    }
+    if (scrollTo(target)) setActiveTarget(target);
   }
 
   return (
@@ -50,7 +68,7 @@ export function Sidebar() {
 
       <nav className="navigation" aria-label="Navegación principal">
         {navigation.map(({ icon, label, target }) => {
-          const active = activeTarget === target;
+          const active = view === 'dashboard' && activeTarget === target;
           return (
             <button
               className={`nav-item ${active ? 'active' : ''}`}
@@ -67,6 +85,18 @@ export function Sidebar() {
             </button>
           );
         })}
+        {onViewChange && (
+          <button
+            className={`nav-item nav-manage ${view === 'manage' ? 'active' : ''}`}
+            type="button"
+            onClick={() => onViewChange('manage')}
+            aria-current={view === 'manage' ? 'page' : undefined}
+            title="Gestión del hogar"
+          >
+            <span className="nav-icon" aria-hidden="true"><FontAwesomeIcon icon={faSliders} /></span>
+            <span>Gestión</span>
+          </button>
+        )}
       </nav>
 
       <div className="sidebar-footer">
