@@ -4,8 +4,9 @@ WORKDIR /app
 
 RUN npm install --global npm@11.19.1
 
-COPY package.json ./
-RUN npm install
+# Instalación reproducible a partir del lockfile.
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
 
 COPY . .
 RUN npm run build

@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Versi%C3%B3n-1.1.0-2EA44F?style=for-the-badge" alt="Versión 1.1.0">
+  <img src="https://img.shields.io/badge/Versi%C3%B3n-1.2.0-2EA44F?style=for-the-badge" alt="Versión 1.2.0">
   <img src="https://img.shields.io/badge/Estado-Proyecto%20estable-2EA44F?style=for-the-badge" alt="Estado: proyecto estable">
   <img src="https://img.shields.io/badge/Tipo-Portafolio-6F42C1?style=for-the-badge" alt="Proyecto de portafolio">
 </p>
@@ -28,7 +28,7 @@
   <img src="https://img.shields.io/badge/Auth-JWT-000000?style=flat-square&logo=jsonwebtokens&logoColor=white" alt="JWT">
 </p>
 
-> 🎓 **Origen académico:** EcoHome nació como proyecto final de **Ingeniería de Requisitos (ISO-500)** en la **Universidad APEC (UNAPEC)** durante el período **Septiembre - Diciembre 2024**. La versión `1.1.0` conserva ese origen y lo evoluciona a un proyecto full-stack funcional, reproducible y mantenible.
+> 🎓 **Origen académico:** EcoHome nació como proyecto final de **Ingeniería de Requisitos (ISO-500)** en la **Universidad APEC (UNAPEC)** durante el período **Septiembre - Diciembre 2024**. La versión `1.2.0` conserva ese origen y lo evoluciona a un proyecto full-stack funcional, reproducible y mantenible.
 
 ---
 
@@ -44,11 +44,12 @@ EcoHome se mantiene deliberadamente como **proyecto académico evolucionado y pr
 
 La configuración incluida prioriza una experiencia local reproducible. Antes de exponer el sistema a Internet deben endurecerse secretos, hosts, TLS y especialmente la autenticación/ACL del broker MQTT, tal como se documenta en [`SECURITY.md`](SECURITY.md).
 
-## ✅ Capacidades de la versión 1.1
+## ✅ Capacidades de la versión 1.2
 
-- 🔐 Registro, autenticación JWT y perfiles.
-- 🏠 Hogares multiusuario con roles y aislamiento de datos.
-- 🚪 Habitaciones y catálogo de dispositivos inteligentes.
+- 🔐 Registro desde la interfaz, autenticación JWT con renovación automática y cierre de sesión con revocación.
+- 🏠 Hogares multiusuario con roles (propietario, administrador, miembro y solo lectura) y aislamiento de datos verificado con pruebas negativas.
+- 🧭 Asistente de configuración inicial y vista **Gestión** para hogares, habitaciones, dispositivos, límites y miembros.
+- 🚪 Habitaciones y catálogo de dispositivos inteligentes con detección automática de desconexión.
 - 📡 Comunicación MQTT, listener de telemetría y comandos remotos.
 - ⚡ Monitoreo de energía, 💧 agua y 🔥 gas.
 - 🎯 Límites de consumo, umbrales e históricos.
@@ -59,22 +60,26 @@ La configuración incluida prioriza una experiencia local reproducible. Antes de
 - 🧪 Simulador IoT reproducible para probar el sistema sin hardware físico.
 - 🎨 Interfaz responsive rediseñada con identidad visual EcoHome y Font Awesome.
 - 🐳 Entorno completo con Docker Compose, PostgreSQL, Mosquitto, Gunicorn y Nginx.
-- ✅ CI para Django, React/TypeScript, pruebas frontend, auditoría npm y validación de infraestructura.
-- ♿ Mejoras de semántica accesible en autenticación.
+- ✅ CI para Django (SQLite y PostgreSQL), React/TypeScript, E2E con Playwright, auditoría npm y validación de infraestructura.
+- ♿ Navegación por teclado, foco gestionado y contraste AA.
 - 🔄 Dependabot para mantenimiento periódico de dependencias.
 
-### 🆕 Novedades incorporadas en `v1.1.0`
+### 🆕 Novedades incorporadas en `v1.2.0`
 
-- 🧪 **Pruebas automatizadas de componentes React** para validar el flujo de inicio de sesión y los estados visuales de dispositivos IoT.
-- ♿ **Autenticación más accesible**, con mensajes de error anunciables, estados de carga expuestos correctamente a tecnologías de asistencia y mejor semántica del formulario.
-- 🧹 **Aislamiento determinístico de pruebas frontend**, limpiando el DOM entre casos para evitar interferencias y falsos positivos.
-- 🛡️ **Quality gate frontend** mediante `npm run check`, combinando typecheck, pruebas automatizadas y build de producción.
-- 🔍 **Auditoría automática de dependencias npm de producción** integrada en GitHub Actions.
-- 🔄 **Actualización automática de dependencias con Dependabot** para pip, npm, GitHub Actions y Docker.
-- ⚙️ **Entorno CI estabilizado** con versiones compatibles de npm, Vitest y jsdom para mantener builds reproducibles con Vite 8.
-- 🎨 **Rediseño visual final** con dashboard responsive, navegación interna funcional, nueva identidad EcoHome e iconografía Font Awesome.
-- ✅ **Validación completa de cada cambio**: backend Django, migraciones, pruebas Python, frontend React/TypeScript, auditoría de dependencias y configuración Docker Compose.
-- 🧰 **Base preparada para pruebas manuales y regresión**, permitiendo concentrar la siguiente etapa del proyecto en detección y corrección de errores sin ampliar el alcance funcional.
+- 🛡️ **Aislamiento entre hogares reforzado:** ya no es posible mover habitaciones, dispositivos, límites o reglas a un hogar ajeno, y las reglas solo aceptan dispositivos del mismo hogar. Todo está cubierto por pruebas negativas.
+- 👥 **Roles reales en la interfaz:** cada usuario ve su rol y solo los controles que puede usar. Un usuario de solo lectura no ve botones que fallarían.
+- 🧭 **Primer uso sin comandos:** registro, asistente de configuración y gestión completa desde la interfaz.
+- 🔑 **Sesión JWT confiable:** renovación automática compartida entre solicitudes y pestañas, aviso de sesión expirada y logout que revoca el token.
+- 📡 **Ingesta IoT validada:** unidades, rangos, fechas y duplicados. Dispositivos `OFFLINE` tras 5 minutos sin datos, con alerta automática.
+- 📊 **Dashboard por hogar:** selector de hogar activo, consumo por periodo, analítica de energía, agua y gas, descarga CSV y estados de carga, vacío y error.
+- 📱 **Móvil verificado** a 390×844 y 360×800 px sin desbordamiento.
+- 🧪 **Calidad:**
+  - 69 pruebas backend (antes 19), también ejecutadas sobre PostgreSQL 16 en CI.
+  - 33 pruebas frontend (antes 14).
+  - 8 recorridos E2E con Playwright.
+  - Instalación reproducible con `package-lock.json` y `npm ci`.
+
+Detalle completo en [`CHANGELOG.md`](CHANGELOG.md).
 
 ---
 
@@ -163,7 +168,7 @@ cp .env.example .env
 docker compose up --build -d
 ```
 
-Abre `http://localhost:8080`.
+Abre `http://localhost:8080`, elige **Crear una cuenta** y sigue el asistente para configurar tu primer hogar.
 
 Verifica los servicios:
 
@@ -210,12 +215,22 @@ python manage.py runserver
 
 ```bash
 cd frontend
-npm install
+npm ci            # instala exactamente lo indicado en package-lock.json (npm 11)
 npm run typecheck
 npm run test
 npm run build
 npm run dev
 ```
+
+Pruebas E2E con Playwright. Arrancan Django y Vite si no están en marcha:
+
+```bash
+cd frontend
+npx playwright install chromium
+E2E_PYTHON=../backend/.venv/bin/python npm run test:e2e
+```
+
+Para ejecutar el backend contra PostgreSQL, define `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER` y `POSTGRES_PASSWORD`. Sin ellas se usa SQLite.
 
 También puedes ejecutar el quality gate local completo:
 
@@ -223,7 +238,11 @@ También puedes ejecutar el quality gate local completo:
 npm run check
 ```
 
-El CI ejecuta system checks de Django, verificación de migraciones, migraciones, compilación Python, tests backend, typecheck TypeScript, tests frontend, auditoría de dependencias npm de producción, build Vite y validación de Docker Compose.
+El CI ejecuta:
+- Backend: system checks de Django, verificación de migraciones y tests en SQLite y en **PostgreSQL 16**.
+- Frontend: typecheck, tests, auditoría de dependencias npm de producción y build de Vite.
+- **Recorridos E2E con Playwright** contra PostgreSQL.
+- Validación de Docker Compose.
 
 ---
 
@@ -249,7 +268,17 @@ Simulador:
 python manage.py simulate_iot --home 1 --steps 10 --seed 42
 ```
 
-El simulador utiliza el mismo pipeline de ingesta que los dispositivos reales, por lo que alimenta dashboards, límites, alertas y automatizaciones.
+El simulador utiliza el mismo pipeline de ingesta que los dispositivos reales, por lo que alimenta dashboards, límites, alertas y automatizaciones. Desde la interfaz, el asistente inicial puede registrar medidores de demostración.
+
+Formato de mensaje (el hogar del tópico debe ser el del dispositivo):
+
+```json
+{ "metric": "ENERGY_KWH", "value": 0.42, "unit": "kWh", "recorded_at": "2026-12-01T10:00:00Z" }
+```
+
+- Las lecturas de **energía, agua y gas son incrementos** (consumo desde la lectura anterior), no el valor acumulado del contador.
+- Las lecturas inválidas o duplicadas se descartan.
+- Un dispositivo sin mensajes durante `DEVICE_OFFLINE_AFTER_SECONDS` (300 s) pasa a `OFFLINE`. También puedes forzar el barrido con `python manage.py mark_stale_devices`.
 
 ---
 
@@ -280,9 +309,9 @@ Referencia ampliada: [`docs/API.md`](docs/API.md).
 
 ## 🔒 Seguridad
 
-EcoHome aplica autorización por hogar, JWT, throttling de API, configuración segura por variables de entorno, cookies seguras según entorno, HSTS configurable, protección contra framing/sniffing y ejecución no-root del backend en contenedores.
+EcoHome aplica autorización por hogar con roles (OWNER, ADMIN, MEMBER y VIEWER) validada tanto sobre el objeto como sobre el hogar de destino, JWT con revocación al cerrar sesión, throttling de API y de login, configuración segura por variables de entorno, cookies seguras según entorno, HSTS configurable, protección contra framing/sniffing y ejecución no-root del backend en contenedores.
 
-El broker MQTT incluido en Compose permite conexiones anónimas para facilitar desarrollo local; **debe configurarse con autenticación, ACL y TLS antes de exponerlo en producción**. Consulta [`SECURITY.md`](SECURITY.md).
+El broker MQTT incluido en Compose permite conexiones anónimas para facilitar el desarrollo local y solo se publica en `127.0.0.1`. **Debe configurarse con autenticación, ACL y TLS antes de exponerlo en producción**. Consulta [`SECURITY.md`](SECURITY.md).
 
 ---
 
@@ -329,8 +358,9 @@ La continuidad se documenta únicamente cuando existe una coincidencia verificab
 | 11 | Hardening, CI y despliegue reproducible |
 | 12 | UI/UX final, documentación y `v1.0.0` |
 | 13 | Quality hardening: tests frontend, accesibilidad, auditoría y mantenimiento · `v1.1.0` |
+| 14 | Auditoría de seguridad, administración desde la UI, onboarding, sesión JWT, E2E y PostgreSQL en CI · `v1.2.0` |
 
-**EcoHome 1.1 está funcionalmente completo dentro del alcance definido como proyecto académico evolucionado y de portafolio.**
+**EcoHome 1.2 está funcionalmente completo dentro del alcance definido como proyecto académico evolucionado y de portafolio.**
 
 ---
 
@@ -339,11 +369,12 @@ La continuidad se documenta únicamente cuando existe una coincidencia verificab
 - [Arquitectura](docs/ARCHITECTURE.md)
 - [API](docs/API.md)
 - [Despliegue](docs/DEPLOYMENT.md)
+- [Dependencias y evaluación de Dependabot](docs/DEPENDENCIAS.md)
 - [Seguridad](SECURITY.md)
 - [Historial de cambios](CHANGELOG.md)
 
 ---
 
 <p align="center">
-  <strong>EcoHome v1.1.0 · Universidad APEC (UNAPEC) · Proyecto académico evolucionado y proyecto de portafolio</strong>
+  <strong>EcoHome v1.2.0 · Universidad APEC (UNAPEC) · Proyecto académico evolucionado y proyecto de portafolio</strong>
 </p>

@@ -135,8 +135,10 @@ input:focus-visible, select:focus-visible { outline: 2px solid #1b7f43; outline-
   .topbar { flex-wrap: wrap; }
   .topbar-copy { flex: 1 1 100%; }
   .topbar-actions { width: 100%; justify-content: flex-start; flex-wrap: nowrap; }
-  .home-selector { flex: 1 1 100%; }
-  .home-selector select { max-width: none; flex: 1; }
+  .home-selector { flex: 1 1 auto; min-width: 0; }
+  .home-selector select { max-width: none; flex: 1; min-width: 0; width: 100%; text-overflow: ellipsis; }
+  .topbar-actions > * { flex-shrink: 0; }
+  .topbar-actions > .home-selector { flex-shrink: 1; }
 }
 @media (max-width: 560px) {
   .form-grid, .role-legend { grid-template-columns: 1fr; }

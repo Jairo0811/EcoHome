@@ -16,3 +16,9 @@ class SimulatorTests(APITestCase):
   from apps.homes.models import HomeMembership
   o=User.objects.create_user('o2',password='StrongPass123!');v=User.objects.create_user('v2',password='StrongPass123!');h=Home.objects.create(owner=o,name='Casa');HomeMembership.objects.create(home=h,user=v,role=HomeMembership.Role.VIEWER);self.client.force_authenticate(v)
   r=self.client.post('/api/v1/simulator/run/',{'home':h.id,'createDemoDevices':True},format='json');self.assertEqual(r.status_code,403);self.assertEqual(Device.objects.count(),0)
+ def test_without_home_uses_first_manageable_home(self):
+  from apps.homes.models import HomeMembership
+  other=User.objects.create_user('ajeno',password='StrongPass123!');me=User.objects.create_user('yo',password='StrongPass123!')
+  foreign=Home.objects.create(owner=other,name='Ajena');HomeMembership.objects.create(home=foreign,user=me,role=HomeMembership.Role.VIEWER)
+  mine=Home.objects.create(owner=me,name='Mía');self.client.force_authenticate(me)
+  r=self.client.post('/api/v1/simulator/run/',{'steps':1,'createDemoDevices':True},format='json');self.assertEqual(r.status_code,201);self.assertEqual(r.data['home'],mine.id)

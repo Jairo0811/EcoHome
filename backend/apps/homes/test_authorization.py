@@ -43,7 +43,7 @@ class HomeIsolationBase(APITestCase):
         self.other_room = Room.objects.create(home=self.other_home, name="Cocina B")
         self.other_device = Device.objects.create(home=self.other_home, external_id="b-meter", name="Medidor B", device_type=Device.DeviceType.ENERGY_METER)
 
-        # Hogar secundario administrado por el mismo propietario (para movimientos legítimos).
+        # Hogar secundario administrado por el mismo propietario.
         self.second_home = Home.objects.create(owner=self.owner, name="Casa A2")
         self.second_room = Room.objects.create(home=self.second_home, name="Estudio")
 
@@ -79,17 +79,22 @@ class CrossHomeMoveTests(HomeIsolationBase):
         HomeMembership.objects.create(home=self.other_home, user=self.admin, role=HomeMembership.Role.VIEWER)
         self.as_user(self.admin)
         response = self.client.patch(f"/api/v1/devices/{self.device.id}/", {"home": self.other_home.id, "room": None}, format="json")
-        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.status_code, 400)
         self.device.refresh_from_db()
         self.assertEqual(self.device.home_id, self.home.id)
 
-    def test_device_move_between_managed_homes_clears_stale_room(self):
+    def test_device_home_is_immutable_even_between_managed_homes(self):
+        Telemetry.objects.create(device=self.device, metric=Telemetry.Metric.ENERGY_KWH, value=Decimal("3"), unit="kWh", recorded_at=timezone.now())
         self.as_user(self.owner)
         response = self.client.patch(f"/api/v1/devices/{self.device.id}/", {"home": self.second_home.id}, format="json")
-        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.status_code, 400, response.data)
         self.device.refresh_from_db()
-        self.assertEqual(self.device.home_id, self.second_home.id)
-        self.assertIsNone(self.device.room_id)
+        self.assertEqual(self.device.home_id, self.home.id)
+        self.assertEqual(self.device.room_id, self.room.id)
+        summary = self.client.get(f"/api/v1/resources/summary/?home={self.second_home.id}")
+        self.assertEqual(summary.data["resources"]["ENERGY_KWH"]["total"], 0.0)
+        summary = self.client.get(f"/api/v1/resources/summary/?home={self.home.id}")
+        self.assertEqual(summary.data["resources"]["ENERGY_KWH"]["total"], 3.0)
 
     def test_device_cannot_use_room_of_foreign_home(self):
         self.as_user(self.owner)

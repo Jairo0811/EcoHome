@@ -122,6 +122,11 @@ class IotTests(APITestCase):
 
 class MqttListenerTests(TestCase):
     def setUp(self):
+        # close_old_connections() es correcto en el proceso real del listener, pero dentro
+        # de la transacción de TestCase cerraría la conexión (visible en PostgreSQL).
+        patcher = patch("apps.iot.management.commands.run_mqtt_listener.close_old_connections")
+        patcher.start()
+        self.addCleanup(patcher.stop)
         user = User.objects.create_user("owner", password="StrongPass123!")
         self.home = Home.objects.create(owner=user, name="Casa")
         self.other_home = Home.objects.create(owner=user, name="Otra")

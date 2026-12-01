@@ -1,9 +1,14 @@
 import os
+from pathlib import Path
 
 from django.db import connection
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
+
+# VERSION en la raíz del repositorio; en la imagen Docker se usa la variable APP_VERSION.
+_VERSION_FILE = Path(__file__).resolve().parents[3] / "VERSION"
+APP_VERSION = _VERSION_FILE.read_text().strip() if _VERSION_FILE.exists() else "1.2.0"
 
 
 @api_view(["GET"])
@@ -13,7 +18,7 @@ def health(request):
         {
             "status": "ok",
             "service": "EcoHome API",
-            "version": os.getenv("APP_VERSION", "1.0.0"),
+            "version": os.getenv("APP_VERSION", APP_VERSION),
         }
     )
 
