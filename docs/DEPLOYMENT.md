@@ -1,4 +1,4 @@
-# Despliegue de EcoHome 1.0
+# Despliegue de EcoHome 1.2
 
 ## Inicio rápido con Docker
 
@@ -10,7 +10,13 @@ docker compose up --build -d
 docker compose ps
 ```
 
-La aplicación web queda publicada por defecto en `http://localhost:8080` y MQTT en el puerto `1883`.
+La aplicación web queda publicada por defecto en `http://localhost:8080`. MQTT escucha en `127.0.0.1:1883`, solo accesible desde el propio equipo. Los contenedores usan la red interna de Compose (`mqtt:1883`).
+
+### Primer uso
+
+1. Abre `http://localhost:8080` y elige **Crear una cuenta**.
+2. El asistente de configuración crea tu primer hogar y sus habitaciones, y opcionalmente genera medidores y lecturas de demostración.
+3. Desde **Gestión** puedes registrar dispositivos, definir límites e invitar miembros. No necesitas Django Admin ni comandos.
 
 ## Servicios
 
@@ -30,6 +36,8 @@ Antes de producción configura valores únicos y secretos para:
 - `POSTGRES_PASSWORD`
 - credenciales MQTT cuando se habilite autenticación
 - `DJANGO_ALLOWED_HOSTS`
+
+Variables opcionales: `DEVICE_OFFLINE_AFTER_SECONDS` (300), `AUTH_THROTTLE_RATE` (`10/min`) y `APP_VERSION`.
 
 Mantén `DJANGO_DEBUG=false`. Habilita `DJANGO_SECURE_SSL_REDIRECT=true` únicamente cuando el tráfico llegue por HTTPS y el proxy preserve `X-Forwarded-Proto`.
 
@@ -57,7 +65,7 @@ docker compose up -d
 docker compose ps
 ```
 
-Las migraciones se ejecutan al iniciar el servicio `backend`.
+Las migraciones se ejecutan al iniciar el servicio `backend`. La versión 1.2 solo añade las tablas de `token_blacklist`. Para conservar los datos **no uses** `docker compose down -v`, porque elimina los volúmenes de PostgreSQL y Mosquitto.
 
 ## Checklist de producción
 
@@ -68,4 +76,4 @@ Las migraciones se ejecutan al iniciar el servicio `backend`.
 5. Backups automáticos de PostgreSQL.
 6. Logs y métricas enviados a un sistema persistente.
 7. Health/readiness integrados con el orquestador.
-8. CI verde antes de desplegar.
+8. CI verde antes de desplegar: backend (SQLite y PostgreSQL), frontend y E2E.

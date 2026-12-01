@@ -101,7 +101,7 @@ export function Sidebar({ view = 'dashboard', onViewChange }: Props) {
 
       <div className="sidebar-footer">
         <span className="status-dot" />
-        <span>EcoHome 1.1.0</span>
+        <span>EcoHome {__APP_VERSION__}</span>
       </div>
     </aside>
   );

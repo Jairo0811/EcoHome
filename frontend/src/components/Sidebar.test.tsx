@@ -24,6 +24,6 @@ describe('Sidebar', () => {
 
     expect(screen.queryByText('Mi hogar')).toBeNull();
     expect(screen.queryByText('Habitaciones')).toBeNull();
-    expect(screen.getByText('EcoHome 1.1.0')).toBeTruthy();
+    expect(screen.getByText(`EcoHome ${__APP_VERSION__}`)).toBeTruthy();
   });
 });
