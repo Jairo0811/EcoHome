@@ -21,7 +21,7 @@ Login y registro tienen un límite propio (`AUTH_THROTTLE_RATE`, 10/min por defe
 - `/devices/?home=<id>` — CRUD de dispositivos:
   - `status` y `last_seen_at` son de solo lectura.
   - `external_id` admite `[A-Za-z0-9_.-]`.
-  - `home` solo puede cambiarse a otro hogar que el usuario administre; la habitación debe pertenecer al nuevo hogar o se limpia.
+  - `home` es inmutable después de registrar el dispositivo para preservar el aislamiento de telemetría, alertas y eventos. La habitación sí puede cambiar dentro del mismo hogar.
 - `/telemetry/` — lectura de telemetría y alta manual (OWNER/ADMIN) por la misma tubería de ingesta. Responde 200 con `duplicate: true` si la lectura ya existía.
 - `GET /homes/{id}/members/`, `POST /homes/{id}/members/` (`{"username"|"user_id", "role"}`) y `DELETE /homes/{id}/members/{user_id}/`.
 
