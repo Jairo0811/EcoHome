@@ -27,6 +27,17 @@ class Home(models.Model):
     def user_can_manage(self, user) -> bool:
         return self.user_role(user) in {"OWNER", HomeMembership.Role.ADMIN}
 
+    def user_can_operate(self, user) -> bool:
+        return self.user_role(user) in {"OWNER", HomeMembership.Role.ADMIN, HomeMembership.Role.MEMBER}
+
+    def permissions_for(self, user) -> dict:
+        role = self.user_role(user)
+        return {
+            "manage": role in {"OWNER", HomeMembership.Role.ADMIN},
+            "operate": role in {"OWNER", HomeMembership.Role.ADMIN, HomeMembership.Role.MEMBER},
+            "delete": role == "OWNER",
+        }
+
 
 class HomeMembership(models.Model):
     class Role(models.TextChoices):

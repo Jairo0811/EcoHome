@@ -1,5 +1,6 @@
 from rest_framework import serializers
 from apps.devices.models import Device
+from apps.homes.permissions import HomeScopedSerializerMixin
 from .models import SecurityEvent, SecurityState
 
 
@@ -10,7 +11,9 @@ class SecurityStateSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "home", "updated_at"]
 
 
-class SecurityEventSerializer(serializers.ModelSerializer):
+class SecurityEventSerializer(HomeScopedSerializerMixin, serializers.ModelSerializer):
+    home_scoped_relations = {"device": "home"}
+
     device_name = serializers.CharField(source="device.name", read_only=True)
     class Meta:
         model = SecurityEvent
