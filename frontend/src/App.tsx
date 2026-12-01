@@ -224,6 +224,18 @@ export default function App() {
   const auth = useAuth();
 
   if (auth.loading) return <div className="auth-loading" role="status">Cargando EcoHome…</div>;
+  if (auth.restoreError && !auth.user) return (
+    <main className="auth-shell">
+      <section className="auth-card" role="alert">
+        <h1>No se pudo restaurar tu sesión</h1>
+        <p className="subtitle">{auth.restoreError}</p>
+        <div className="form-actions">
+          <button type="button" className="secondary-button" onClick={() => void auth.logout()}>Cerrar sesión</button>
+          <button type="button" className="primary-button" onClick={() => void auth.retrySession()}>Reintentar</button>
+        </div>
+      </section>
+    </main>
+  );
   if (!auth.user) return <LoginScreen error={auth.error} onLogin={auth.login} onRegister={auth.register} />;
 
   return (
