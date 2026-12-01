@@ -36,15 +36,18 @@ class AccountApiTests(APITestCase):
         self.assertEqual(dup.status_code, 400)
         self.assertIn("username", dup.data)
 
-    def test_refresh_rotates_and_old_refresh_is_revoked(self):
+    def test_refresh_is_reusable_until_logout(self):
+        """Renovaciones concurrentes (pestañas, recargas) no invalidan la sesión."""
         User.objects.create_user("eco", password="StrongPass123!")
         tokens = self.obtain().data
-        renewed = self.client.post("/api/v1/auth/token/refresh/", {"refresh": tokens["refresh"]}, format="json")
-        self.assertEqual(renewed.status_code, 200)
-        self.assertIn("access", renewed.data)
-        self.assertIn("refresh", renewed.data)
-        reused = self.client.post("/api/v1/auth/token/refresh/", {"refresh": tokens["refresh"]}, format="json")
-        self.assertEqual(reused.status_code, 401)
+        for _ in range(2):
+            renewed = self.client.post("/api/v1/auth/token/refresh/", {"refresh": tokens["refresh"]}, format="json")
+            self.assertEqual(renewed.status_code, 200)
+            self.assertIn("access", renewed.data)
+            self.assertNotIn("refresh", renewed.data)
+        self.client.post("/api/v1/auth/logout/", {"refresh": tokens["refresh"]}, format="json")
+        revoked = self.client.post("/api/v1/auth/token/refresh/", {"refresh": tokens["refresh"]}, format="json")
+        self.assertEqual(revoked.status_code, 401)
 
     def test_logout_revokes_refresh_token(self):
         User.objects.create_user("eco", password="StrongPass123!")
