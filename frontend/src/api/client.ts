@@ -7,14 +7,22 @@ const REFRESH_LOCK = 'ecohome-token-refresh';
 /** Renovar el access token si le quedan menos de estos segundos. */
 const EXPIRY_SKEW_SECONDS = 30;
 
+let sessionRevision = 0;
+
+function writeTokens(tokens: AuthTokens) {
+  localStorage.setItem(ACCESS_KEY, tokens.access);
+  localStorage.setItem(REFRESH_KEY, tokens.refresh);
+}
+
 export const tokenStore = {
   getAccess: () => localStorage.getItem(ACCESS_KEY),
   getRefresh: () => localStorage.getItem(REFRESH_KEY),
   set(tokens: AuthTokens) {
-    localStorage.setItem(ACCESS_KEY, tokens.access);
-    localStorage.setItem(REFRESH_KEY, tokens.refresh);
+    sessionRevision += 1;
+    writeTokens(tokens);
   },
   clear() {
+    sessionRevision += 1;
     localStorage.removeItem(ACCESS_KEY);
     localStorage.removeItem(REFRESH_KEY);
   },
@@ -67,47 +75,64 @@ export function isExpiring(token: string, now = Date.now()): boolean {
   return exp !== null && exp * 1000 - now < EXPIRY_SKEW_SECONDS * 1000;
 }
 
-let refreshInFlight: Promise<string | null> | null = null;
+let refreshInFlight: { revision: number; promise: Promise<string | null> } | null = null;
 
-async function performRefresh(rejectedAccess: string | null): Promise<string | null> {
-  // Otra pestaña pudo renovar mientras esperábamos el bloqueo.
+function assertSession(revision: number, expectedRefresh: string | null) {
+  if (sessionRevision !== revision || (expectedRefresh && !tokenStore.getRefresh())) {
+    throw new ApiError('La sesión cambió durante la solicitud.', 401);
+  }
+}
+
+async function performRefresh(rejectedAccess: string | null, revision: number, refresh: string | null): Promise<string | null> {
+  assertSession(revision, refresh);
+  if (tokenStore.getRefresh() !== refresh) {
+    throw new ApiError('La sesión cambió durante la renovación.', 401);
+  }
   const stored = tokenStore.getAccess();
   if (stored && stored !== rejectedAccess && !isExpiring(stored)) return stored;
-
-  const refresh = tokenStore.getRefresh();
   if (!refresh) return null;
 
-  const response = await fetch(`${API_BASE_URL}/auth/token/refresh/`, {
-    method: 'POST',
-    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-    body: JSON.stringify({ refresh }),
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}/auth/token/refresh/`, {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh }),
+    });
+  } catch {
+    throw new ApiError('No se pudo conectar con el servidor de EcoHome.', 0);
+  }
+  assertSession(revision, refresh);
+  if (tokenStore.getRefresh() !== refresh) {
+    throw new ApiError('La sesión cambió durante la renovación.', 401);
+  }
   if (!response.ok) {
-    // Con rotación, otra pestaña pudo invalidar este refresh tras guardar uno nuevo.
-    const latest = tokenStore.getAccess();
-    if (tokenStore.getRefresh() !== refresh && latest && !isExpiring(latest)) return latest;
-    return null;
+    if ([400, 401, 403].includes(response.status)) return null;
+    throw new ApiError('No se pudo renovar la sesión temporalmente. Reintenta.', response.status);
   }
   const data = await response.json() as Partial<AuthTokens>;
-  if (!data.access) return null;
-  tokenStore.set({ access: data.access, refresh: data.refresh ?? refresh });
+  assertSession(revision, refresh);
+  if (tokenStore.getRefresh() !== refresh) {
+    throw new ApiError('La sesión cambió durante la renovación.', 401);
+  }
+  if (!data.access) throw new ApiError('Respuesta de renovación inválida.', 502);
+  writeTokens({ access: data.access, refresh: data.refresh ?? refresh });
   return data.access;
 }
 
-/**
- * Renueva el access token una sola vez aunque varias solicitudes lo pidan a la vez.
- * Devuelve `null` si la sesión ya no puede renovarse. Los errores de red se propagan
- * para no cerrar la sesión por una caída temporal de conexión.
- */
+/** Una renovación por sesión, sin restaurar credenciales tras un logout. */
 export function refreshAccessToken(rejectedAccess: string | null = tokenStore.getAccess()): Promise<string | null> {
-  if (!refreshInFlight) {
+  const revision = sessionRevision;
+  if (!refreshInFlight || refreshInFlight.revision !== revision) {
     const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
-    const run = () => performRefresh(rejectedAccess);
-    refreshInFlight = (locks ? locks.request(REFRESH_LOCK, run) : run()).finally(() => {
-      refreshInFlight = null;
+    const refresh = tokenStore.getRefresh();
+    const run = () => performRefresh(rejectedAccess, revision, refresh);
+    const promise = (locks ? locks.request(REFRESH_LOCK, run) : run()).finally(() => {
+      if (refreshInFlight?.promise === promise) refreshInFlight = null;
     });
+    refreshInFlight = { revision, promise };
   }
-  return refreshInFlight;
+  return refreshInFlight.promise;
 }
 
 function errorMessage(status: number, payload: unknown): { message: string; fieldErrors: Record<string, string[]> } {
@@ -149,24 +174,31 @@ async function send(path: string, init: RequestInit, auth: boolean, access: stri
  * vez; si la renovación falla, cierra la sesión.
  */
 export async function rawRequest(path: string, init: RequestInit = {}, auth = true): Promise<Response> {
+  const revision = sessionRevision;
+  const initialRefresh = auth ? tokenStore.getRefresh() : null;
   let access = auth ? tokenStore.getAccess() : null;
-  if (auth && access && isExpiring(access) && tokenStore.getRefresh()) {
-    access = await refreshAccessToken(access).catch(() => access);
+  let refreshed = false;
+  if (auth && initialRefresh && (!access || isExpiring(access))) {
+    access = await refreshAccessToken(access);
+    assertSession(revision, initialRefresh);
+    if (!access) {
+      endSession('expired');
+      throw new ApiError(SESSION_EXPIRED_MESSAGE, 401);
+    }
+    refreshed = true;
   }
 
   let response = await send(path, init, auth, access);
-  if (auth && response.status === 401 && tokenStore.getRefresh()) {
-    let renewed: string | null;
-    try {
-      renewed = await refreshAccessToken(access);
-    } catch {
-      throw new ApiError('No se pudo conectar con el servidor de EcoHome.', 0);
-    }
+  if (auth) assertSession(revision, initialRefresh);
+  if (auth && response.status === 401 && !refreshed && tokenStore.getRefresh()) {
+    const renewed = await refreshAccessToken(access);
+    assertSession(revision, initialRefresh);
     if (!renewed) {
       endSession('expired');
       throw new ApiError(SESSION_EXPIRED_MESSAGE, 401);
     }
     response = await send(path, init, auth, renewed);
+    assertSession(revision, initialRefresh);
   }
   if (auth && response.status === 401) {
     endSession('expired');
