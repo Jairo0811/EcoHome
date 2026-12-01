@@ -1,6 +1,6 @@
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faDoorOpen, faPen, faTrash } from '@fortawesome/free-solid-svg-icons';
-import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 
 import { api } from '../../api/http';
 import type { Home, Room } from '../../types/homes';
@@ -19,10 +19,18 @@ export function RoomsSection({ home, canManage, onChanged }: Props) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<NoticeState>(null);
 
+  // Ignora respuestas de cargas anteriores (doble efecto en desarrollo o red lenta)
+  // para que no sobrescriban lo que el usuario ya está editando.
+  const loadGeneration = useRef(0);
+
   const load = useCallback(async () => {
+    const generation = ++loadGeneration.current;
     try {
-      setRooms(await api.listRooms(home.id));
+      const data = await api.listRooms(home.id);
+      if (generation !== loadGeneration.current) return;
+      setRooms(data);
     } catch (cause) {
+      if (generation !== loadGeneration.current) return;
       setRooms([]);
       setNotice({ kind: 'error', message: errorText(cause, 'No se pudieron cargar las habitaciones.') });
     }

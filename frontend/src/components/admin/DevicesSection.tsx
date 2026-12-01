@@ -1,6 +1,6 @@
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faMicrochip, faPen, faTrash } from '@fortawesome/free-solid-svg-icons';
-import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 
 import { ApiError, api } from '../../api/http';
 import type { Device, DeviceInput, DeviceType, Home, Room } from '../../types/homes';
@@ -26,12 +26,19 @@ export function DevicesSection({ home, canManage, onChanged }: Props) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<NoticeState>(null);
 
+  // Ignora respuestas de cargas anteriores (doble efecto en desarrollo o red lenta)
+  // para que no sobrescriban lo que el usuario ya está editando.
+  const loadGeneration = useRef(0);
+
   const load = useCallback(async () => {
+    const generation = ++loadGeneration.current;
     try {
       const [deviceList, roomList] = await Promise.all([api.listDevices(home.id), api.listRooms(home.id)]);
+      if (generation !== loadGeneration.current) return;
       setDevices(deviceList);
       setRooms(roomList);
     } catch (cause) {
+      if (generation !== loadGeneration.current) return;
       setDevices([]);
       setNotice({ kind: 'error', message: errorText(cause, 'No se pudieron cargar los dispositivos.') });
     }

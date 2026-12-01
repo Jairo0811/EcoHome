@@ -1,6 +1,6 @@
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faGaugeHigh, faTrash } from '@fortawesome/free-solid-svg-icons';
-import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 
 import { api } from '../../api/http';
 import type { Home, ResourceLimit } from '../../types/homes';
@@ -23,9 +23,15 @@ export function LimitsSection({ home, canManage, onChanged }: Props) {
   const [busy, setBusy] = useState<Metric | 'delete' | null>(null);
   const [notice, setNotice] = useState<NoticeState>(null);
 
+  // Ignora respuestas de cargas anteriores (doble efecto en desarrollo o red lenta)
+  // para que no sobrescriban lo que el usuario ya está editando.
+  const loadGeneration = useRef(0);
+
   const load = useCallback(async () => {
+    const generation = ++loadGeneration.current;
     try {
       const data = await api.listLimits(home.id);
+      if (generation !== loadGeneration.current) return;
       setLimits(data);
       const next: Partial<Record<Metric, Draft>> = {};
       for (const metric of METRICS) {
@@ -34,6 +40,7 @@ export function LimitsSection({ home, canManage, onChanged }: Props) {
       }
       setDrafts(next);
     } catch (cause) {
+      if (generation !== loadGeneration.current) return;
       setLimits([]);
       setNotice({ kind: 'error', message: errorText(cause, 'No se pudieron cargar los límites.') });
     }
