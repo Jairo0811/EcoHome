@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ApiError, SESSION_EXPIRED_MESSAGE, isExpiring, onSessionEnded, request, tokenStore } from './client';
+import { ApiError, SESSION_EXPIRED_MESSAGE, isExpiring, endSession, onSessionEnded, request, tokenStore } from './client';
 
 function jwt(expSecondsFromNow: number): string {
   const payload = btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + expSecondsFromNow }))
@@ -102,6 +102,52 @@ describe('cliente HTTP con renovación JWT', () => {
 
     await expect(request('/homes/')).rejects.toMatchObject({ status: 0 });
     expect(tokenStore.getRefresh()).toBe('r1');
+  });
+
+  it.each([429, 500, 503])('conserva los tokens si refresh responde %s', async (status) => {
+    const access = jwt(600);
+    tokenStore.set({ access, refresh: 'r1' });
+    fetchMock.mockImplementation(async (url) =>
+      String(url).endsWith('/auth/token/refresh/') ? json(status, {}) : json(401, {}),
+    );
+    await expect(request('/homes/')).rejects.toMatchObject({ status });
+    expect(tokenStore.getAccess()).toBe(access);
+    expect(tokenStore.getRefresh()).toBe('r1');
+    expect(calls('/auth/token/refresh/')).toHaveLength(1);
+  });
+
+  it('no restaura tokens si se cierra sesión durante el refresh', async () => {
+    tokenStore.set({ access: jwt(5), refresh: 'r1' });
+    let complete!: (response: Response) => void;
+    let started!: () => void;
+    const pending = new Promise<Response>((resolve) => { complete = resolve; });
+    const ready = new Promise<void>((resolve) => { started = resolve; });
+    fetchMock.mockImplementation(async () => { started(); return pending; });
+    const result = request('/homes/').catch((error: unknown) => error);
+    await ready;
+    endSession('logout');
+    complete(json(200, { access: jwt(1800) }));
+    expect(await result).toMatchObject({ status: 401 });
+    expect(tokenStore.getAccess()).toBeNull();
+    expect(tokenStore.getRefresh()).toBeNull();
+    expect(calls('/homes/')).toHaveLength(0);
+  });
+
+  it('no sobrescribe una sesión nueva con una renovación anterior', async () => {
+    tokenStore.set({ access: jwt(5), refresh: 'old' });
+    let complete!: (response: Response) => void;
+    let started!: () => void;
+    const pending = new Promise<Response>((resolve) => { complete = resolve; });
+    const ready = new Promise<void>((resolve) => { started = resolve; });
+    fetchMock.mockImplementation(async () => { started(); return pending; });
+    const result = request('/homes/').catch((error: unknown) => error);
+    await ready;
+    const access = jwt(900);
+    tokenStore.set({ access, refresh: 'new' });
+    complete(json(200, { access: jwt(1800) }));
+    expect(await result).toMatchObject({ status: 401 });
+    expect(tokenStore.getAccess()).toBe(access);
+    expect(tokenStore.getRefresh()).toBe('new');
   });
 
   it('las credenciales incorrectas no disparan la renovación', async () => {
