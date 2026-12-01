@@ -10,6 +10,7 @@ EXTERNAL_ID_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,119}$")
 
 
 class DeviceSerializer(HomeScopedSerializerMixin, serializers.ModelSerializer):
+    immutable_home = True
     home_scoped_relations = {"room": "home"}
     room_name = serializers.CharField(source="room.name", read_only=True)
     home_name = serializers.CharField(source="home.name", read_only=True)
@@ -38,9 +39,6 @@ class DeviceSerializer(HomeScopedSerializerMixin, serializers.ModelSerializer):
             room = attrs["room"]
             if room and home and room.home_id != home.id:
                 raise serializers.ValidationError({"room": "La habitación debe pertenecer al mismo hogar del dispositivo."})
-        elif self.instance is not None and self.instance.room_id and home and self.instance.room.home_id != home.id:
-            # Al trasladar el dispositivo, su habitación anterior deja de ser válida.
-            attrs["room"] = None
         return attrs
 
 
